@@ -1,0 +1,6 @@
+{
+  "name": "VaaniOS",
+  "description": "Multilingual voice-first business operations PWA for dairy shops, grocery stores, and local businesses.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

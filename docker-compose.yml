@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vaanios-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vaanios}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vaanios}
+      POSTGRES_DB: ${POSTGRES_DB:-vaanios}
+    ports:
+      - "5432:5432"
+    volumes:
+      - vaanios_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vaanios} -d ${POSTGRES_DB:-vaanios}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: vaanios-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BACKEND_ONLY: "true"
+      PORT: "4000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-vaanios}:${POSTGRES_PASSWORD:-vaanios}@postgres:5432/${POSTGRES_DB:-vaanios}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SESSION_SECRET: ${SESSION_SECRET:-vaanios-docker-session-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: vaanios-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+
+volumes:
+  vaanios_pgdata:
